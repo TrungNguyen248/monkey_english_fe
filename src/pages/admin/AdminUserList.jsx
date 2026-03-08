@@ -20,9 +20,9 @@ const AdminUserList = () => {
   const [deletingId, setDeletingId] = useState(null);
 
   // State cho Modal Chỉnh sửa
-  const [showModal, setShowModal] = useState(false);
-  const [editingUser, setEditingUser] = useState(null);
-  const [saving, setSaving] = useState(false);
+  // const [showModal, setShowModal] = useState(false);
+  // const [editingUser, setEditingUser] = useState(null);
+  // const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     fetchUsers();
@@ -65,38 +65,38 @@ const AdminUserList = () => {
     }
   };
 
-  const openEditModal = (user) => {
-    setEditingUser({ ...user });
-    setShowModal(true);
-  };
+  // const openEditModal = (user) => {
+  //   setEditingUser({ ...user });
+  //   setShowModal(true);
+  // };
 
-  const handleModalSubmit = async (e) => {
-    e.preventDefault();
-    setSaving(true);
-    try {
-      // Gọi API cập nhật thông tin user
-      const res = await axiosClient.put(`/users/${editingUser.id}`, {
-        role: editingUser.role,
-        current_level: parseInt(editingUser.current_level),
-        total_points: parseInt(editingUser.total_points),
-      });
+  // const handleModalSubmit = async (e) => {
+  //   e.preventDefault();
+  //   setSaving(true);
+  //   try {
+  //     // Gọi API cập nhật thông tin user
+  //     const res = await axiosClient.put(`/users/${editingUser.id}`, {
+  //       role: editingUser.role,
+  //       current_level: parseInt(editingUser.current_level),
+  //       total_points: parseInt(editingUser.total_points),
+  //     });
 
-      if (res.success) {
-        toast.success("Cập nhật thông tin thành công!");
-        setShowModal(false);
-        // Cập nhật lại UI không cần gọi lại API
-        setUsers(
-          users.map((u) =>
-            u.id === editingUser.id ? { ...u, ...editingUser } : u,
-          ),
-        );
-      }
-    } catch (error) {
-      toast.error(error.response?.data?.message || "Lỗi khi cập nhật");
-    } finally {
-      setSaving(false);
-    }
-  };
+  //     if (res.success) {
+  //       toast.success("Cập nhật thông tin thành công!");
+  //       setShowModal(false);
+  //       // Cập nhật lại UI không cần gọi lại API
+  //       setUsers(
+  //         users.map((u) =>
+  //           u.id === editingUser.id ? { ...u, ...editingUser } : u,
+  //         ),
+  //       );
+  //     }
+  //   } catch (error) {
+  //     toast.error(error.response?.data?.message || "Lỗi khi cập nhật");
+  //   } finally {
+  //     setSaving(false);
+  //   }
+  // };
 
   const filteredUsers = users.filter(
     (u) =>
@@ -213,13 +213,13 @@ const AdminUserList = () => {
                       </td>
                       <td className="p-5 text-right pr-8">
                         <div className="flex items-center justify-end gap-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                          <button
+                          {/* <button
                             onClick={() => openEditModal(user)}
                             className="p-2 text-slate-400 hover:text-blue-600 bg-white hover:bg-blue-50 rounded-lg border border-slate-200 transition-colors"
                             title="Chỉnh sửa tài khoản"
                           >
                             <Edit size={18} />
-                          </button>
+                          </button> */}
                           <button
                             onClick={() => handleDelete(user.id, user.username)}
                             disabled={
@@ -260,7 +260,7 @@ const AdminUserList = () => {
       </div>
 
       {/* MODAL CHỈNH SỬA TÀI KHOẢN */}
-      {showModal && editingUser && (
+      {/* {showModal && editingUser && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-300">
           <div className="bg-white rounded-[2rem] w-full max-w-md shadow-2xl overflow-hidden border border-slate-100">
             <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
@@ -317,7 +317,7 @@ const AdminUserList = () => {
             </form>
           </div>
         </div>
-      )}
+      )} */}
     </div>
   );
 };

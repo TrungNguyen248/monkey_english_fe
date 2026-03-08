@@ -95,7 +95,7 @@ const AdminLessonList = () => {
         <div className="flex-1 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
             <h1 className="text-2xl font-black text-slate-900">
-              Bài học: <span className="text-blue-600">{course?.title}</span>
+              Khóa học: <span className="text-blue-600">{course?.title}</span>
             </h1>
             <p className="text-sm font-medium text-slate-500 mt-1">
               Quản lý lộ trình các bài học bên trong khóa học này
