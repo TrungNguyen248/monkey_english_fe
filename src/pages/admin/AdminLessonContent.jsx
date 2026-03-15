@@ -11,7 +11,6 @@ import {
   Loader2,
   Save,
   X,
-  Layers,
 } from "lucide-react";
 import { toast } from "react-toastify";
 import axiosClient from "../../services/axiosClient";
@@ -21,19 +20,21 @@ const AdminLessonContent = () => {
   const navigate = useNavigate();
 
   const [lesson, setLesson] = useState(null);
-  const [activeTab, setActiveTab] = useState("vocab"); // vocab | grammar | quiz
+  const [activeTab, setActiveTab] = useState("vocab");
   const [loading, setLoading] = useState(true);
 
-  // States cho dữ liệu
   const [vocabs, setVocabs] = useState([]);
   const [grammars, setGrammars] = useState([]);
   const [quizzes, setQuizzes] = useState([]);
 
-  // States cho Modal Thêm mới
+  // States cho Modal Thêm/Sửa
   const [showModal, setShowModal] = useState(false);
-  const [modalType, setModalType] = useState(""); // vocab | grammar | quiz
+  const [modalType, setModalType] = useState("");
   const [formData, setFormData] = useState({});
   const [saving, setSaving] = useState(false);
+
+  // STATE MỚI: Dùng để phân biệt Thêm mới (null) hay Chỉnh sửa (có ID)
+  const [editingId, setEditingId] = useState(null);
 
   useEffect(() => {
     fetchLessonAndContent();
@@ -62,7 +63,6 @@ const AdminLessonContent = () => {
 
   const handleDelete = async (type, id) => {
     if (!window.confirm("Bạn có chắc chắn muốn xóa mục này?")) return;
-
     try {
       let endpoint = "";
       if (type === "vocab") endpoint = `/vocabularies/${id}`;
@@ -83,8 +83,10 @@ const AdminLessonContent = () => {
     }
   };
 
+  // HÀM MỞ MODAL THÊM MỚI
   const openAddModal = (type) => {
     setModalType(type);
+    setEditingId(null); // Reset ID về null để hiểu là thêm mới
     if (type === "vocab") {
       setFormData({
         lesson_id: lessonId,
@@ -115,6 +117,17 @@ const AdminLessonContent = () => {
     setShowModal(true);
   };
 
+  // HÀM MỚI: MỞ MODAL ĐỂ CHỈNH SỬA
+  const openEditModal = (type, itemData) => {
+    setModalType(type);
+    setEditingId(itemData.id); // Gắn ID để hiểu là đang sửa
+
+    // Copy toàn bộ dữ liệu của item vào form
+    setFormData({ ...itemData });
+    setShowModal(true);
+  };
+
+  // HÀM SUBMIT XỬ LÝ CẢ THÊM MỚI LẪN CẬP NHẬT
   const handleModalSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
@@ -124,11 +137,21 @@ const AdminLessonContent = () => {
       else if (modalType === "grammar") endpoint = "/grammars";
       else if (modalType === "quiz") endpoint = "/quizzes";
 
-      const res = await axiosClient.post(endpoint, formData);
+      let res;
+      if (editingId) {
+        // GỌI API CẬP NHẬT (PUT)
+        res = await axiosClient.put(`${endpoint}/${editingId}`, formData);
+      } else {
+        // GỌI API THÊM MỚI (POST)
+        res = await axiosClient.post(endpoint, formData);
+      }
+
       if (res.success) {
-        toast.success("Thêm mới thành công");
+        toast.success(
+          editingId ? "Cập nhật thành công!" : "Thêm mới thành công!",
+        );
         setShowModal(false);
-        fetchLessonAndContent(); // Reload dữ liệu
+        fetchLessonAndContent(); // Tải lại dữ liệu mới nhất
       }
     } catch (error) {
       toast.error(error.response?.data?.message || "Lỗi khi lưu dữ liệu");
@@ -165,7 +188,7 @@ const AdminLessonContent = () => {
       </div>
 
       {/* TABS SELECTOR */}
-      <div className="flex bg-white p-2 rounded-2xl border border-slate-100 shadow-sm w-max">
+      <div className="flex flex-wrap bg-white p-2 rounded-2xl border border-slate-100 shadow-sm w-max">
         {[
           { id: "vocab", label: "Từ vựng", icon: BookOpen },
           { id: "grammar", label: "Ngữ pháp", icon: FileText },
@@ -174,7 +197,7 @@ const AdminLessonContent = () => {
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-sm transition-all ${
+            className={`flex items-center gap-2 px-4 sm:px-6 py-3 rounded-xl font-bold text-sm transition-all ${
               activeTab === tab.id
                 ? "bg-slate-900 text-white shadow-lg"
                 : "text-slate-500 hover:bg-slate-50"
@@ -187,14 +210,14 @@ const AdminLessonContent = () => {
       </div>
 
       {/* CONTENT AREA */}
-      <div className="bg-white rounded-[2.5rem] p-8 border border-slate-100 shadow-sm min-h-[400px]">
-        <div className="flex justify-between items-center mb-8">
+      <div className="bg-white rounded-[2.5rem] p-6 sm:p-8 border border-slate-100 shadow-sm min-h-[400px]">
+        <div className="flex justify-between items-center mb-8 border-b border-slate-100 pb-4">
           <h2 className="text-xl font-black text-slate-800 uppercase tracking-tight">
             Danh sách{" "}
             {activeTab === "vocab"
               ? "Từ vựng"
               : activeTab === "grammar"
-                ? "Cấu trúc Ngữ pháp"
+                ? "Ngữ pháp"
                 : "Bài tập Quiz"}
           </h2>
           <button
@@ -207,11 +230,12 @@ const AdminLessonContent = () => {
 
         {/* RENDER DỮ LIỆU THEO TAB */}
         <div className="grid gap-4">
+          {/* TAB TỪ VỰNG */}
           {activeTab === "vocab" &&
             vocabs.map((v) => (
               <div
                 key={v.id}
-                className="p-5 bg-slate-50 rounded-2xl border border-slate-100 flex justify-between items-center group"
+                className="p-5 bg-slate-50 rounded-2xl border border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center group gap-4"
               >
                 <div>
                   <p className="text-lg font-black text-blue-600">
@@ -224,45 +248,63 @@ const AdminLessonContent = () => {
                     {v.meaning}
                   </p>
                 </div>
-                <div className="flex gap-2 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="flex gap-2 opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity w-full sm:w-auto justify-end">
+                  {/* Nút sửa */}
+                  <button
+                    onClick={() => openEditModal("vocab", v)}
+                    className="p-2 text-slate-400 hover:text-blue-600 bg-white rounded-lg border border-slate-200 transition-colors"
+                    title="Chỉnh sửa"
+                  >
+                    <Pencil size={18} />
+                  </button>
                   <button
                     onClick={() => handleDelete("vocab", v.id)}
-                    className="p-2 text-slate-400 hover:text-red-600 bg-white rounded-lg border border-slate-200"
+                    className="p-2 text-slate-400 hover:text-red-600 bg-white rounded-lg border border-slate-200 transition-colors"
+                    title="Xóa"
                   >
-                    <Trash2 size={16} />
+                    <Trash2 size={18} />
                   </button>
                 </div>
               </div>
             ))}
 
+          {/* TAB NGỮ PHÁP */}
           {activeTab === "grammar" &&
             grammars.map((g) => (
               <div
                 key={g.id}
-                className="p-5 bg-slate-50 rounded-2xl border border-slate-100 flex justify-between items-center group"
+                className="p-5 bg-slate-50 rounded-2xl border border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center group gap-4"
               >
                 <div className="flex-1">
                   <p className="text-lg font-black text-blue-600">{g.title}</p>
-                  <p className="text-sm font-mono font-bold text-slate-600 bg-white w-max px-2 py-1 rounded mt-1">
+                  <p className="text-sm font-mono font-bold text-slate-600 bg-white w-max px-2 py-1 rounded mt-1 border border-slate-200">
                     {g.structure}
                   </p>
                 </div>
-                <div className="flex gap-2 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="flex gap-2 opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity w-full sm:w-auto justify-end">
+                  {/* Nút sửa */}
+                  <button
+                    onClick={() => openEditModal("grammar", g)}
+                    className="p-2 text-slate-400 hover:text-blue-600 bg-white rounded-lg border border-slate-200 transition-colors"
+                  >
+                    <Pencil size={18} />
+                  </button>
                   <button
                     onClick={() => handleDelete("grammar", g.id)}
-                    className="p-2 text-slate-400 hover:text-red-600 bg-white rounded-lg border border-slate-200"
+                    className="p-2 text-slate-400 hover:text-red-600 bg-white rounded-lg border border-slate-200 transition-colors"
                   >
-                    <Trash2 size={16} />
+                    <Trash2 size={18} />
                   </button>
                 </div>
               </div>
             ))}
 
+          {/* TAB BÀI TẬP */}
           {activeTab === "quiz" &&
             quizzes.map((q) => (
               <div
                 key={q.id}
-                className="p-5 bg-slate-50 rounded-2xl border border-slate-100 flex justify-between items-center group"
+                className="p-5 bg-slate-50 rounded-2xl border border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center group gap-4"
               >
                 <div>
                   <p className="text-lg font-black text-slate-800">{q.title}</p>
@@ -271,18 +313,25 @@ const AdminLessonContent = () => {
                     {q.points_reward}đ
                   </p>
                 </div>
-                <div className="flex gap-2 items-center">
+                <div className="flex gap-2 items-center w-full sm:w-auto justify-end flex-wrap">
                   <Link
                     to={`/admin/quizzes/${q.id}/questions`}
                     className="px-4 py-2 bg-white text-blue-600 font-bold text-xs rounded-lg border border-blue-200 hover:bg-blue-600 hover:text-white transition"
                   >
-                    Quản lý Câu hỏi & Đáp án
+                    Quản lý Câu hỏi
                   </Link>
+                  {/* Nút sửa */}
+                  <button
+                    onClick={() => openEditModal("quiz", q)}
+                    className="p-2 text-slate-400 hover:text-blue-600 bg-white rounded-lg border border-slate-200 transition-colors"
+                  >
+                    <Pencil size={18} />
+                  </button>
                   <button
                     onClick={() => handleDelete("quiz", q.id)}
-                    className="p-2 text-slate-400 hover:text-red-600 bg-white rounded-lg border border-slate-200"
+                    className="p-2 text-slate-400 hover:text-red-600 bg-white rounded-lg border border-slate-200 transition-colors"
                   >
-                    <Trash2 size={16} />
+                    <Trash2 size={18} />
                   </button>
                 </div>
               </div>
@@ -298,137 +347,236 @@ const AdminLessonContent = () => {
         </div>
       </div>
 
-      {/* MODAL THÊM MỚI (Dùng chung) */}
+      {/* MODAL THÊM / SỬA (Dùng chung) */}
       {showModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-300">
           <div className="bg-white rounded-[2rem] w-full max-w-xl shadow-2xl overflow-hidden border border-slate-100">
-            <div className="p-6 border-b border-slate-100 flex justify-between items-center">
+            <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
               <h3 className="text-xl font-black text-slate-800">
-                Thêm{" "}
+                {editingId ? "Chỉnh sửa" : "Thêm mới"}{" "}
                 {modalType === "vocab"
                   ? "Từ vựng"
                   : modalType === "grammar"
                     ? "Ngữ pháp"
-                    : "Bài tập Quiz"}{" "}
-                mới
+                    : "Bài tập Quiz"}
               </h3>
               <button
                 onClick={() => setShowModal(false)}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-slate-400 hover:text-red-500 transition-colors"
               >
                 <X size={24} />
               </button>
             </div>
+
             <form
               onSubmit={handleModalSubmit}
               className="p-8 space-y-4 max-h-[70vh] overflow-y-auto"
             >
+              {/* FORM TỪ VỰNG */}
               {modalType === "vocab" && (
                 <>
-                  <input
-                    type="text"
-                    placeholder="Từ vựng (word)"
-                    className="w-full p-4 bg-slate-50 rounded-xl border border-slate-100 focus:border-blue-500 outline-none font-bold"
-                    value={formData.word}
-                    onChange={(e) =>
-                      setFormData({ ...formData, word: e.target.value })
-                    }
-                    required
-                  />
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <label className="text-xs font-black text-slate-400 uppercase tracking-widest ml-1">
+                      Từ vựng (Word)
+                    </label>
                     <input
                       type="text"
-                      placeholder="Phát âm"
-                      className="p-4 bg-slate-50 rounded-xl border border-slate-100 focus:border-blue-500 outline-none font-bold"
-                      value={formData.pronunciation}
+                      className="w-full p-4 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-500 outline-none font-bold"
+                      value={formData.word || ""}
+                      onChange={(e) =>
+                        setFormData({ ...formData, word: e.target.value })
+                      }
+                      required
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-1">
+                      <label className="text-xs font-black text-slate-400 uppercase tracking-widest ml-1">
+                        Phát âm
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="/heˈləʊ/"
+                        className="w-full p-4 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-500 outline-none font-bold"
+                        value={formData.pronunciation || ""}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            pronunciation: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs font-black text-slate-400 uppercase tracking-widest ml-1">
+                        Từ loại
+                      </label>
+                      <select
+                        className="w-full p-4 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-500 outline-none font-bold"
+                        value={formData.word_type || "noun"}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            word_type: e.target.value,
+                          })
+                        }
+                      >
+                        <option value="noun">Danh từ (Noun)</option>
+                        <option value="verb">Động từ (Verb)</option>
+                        <option value="adj">Tính từ (Adj)</option>
+                        <option value="adv">Trạng từ (Adv)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-black text-slate-400 uppercase tracking-widest ml-1">
+                      Nghĩa tiếng Việt
+                    </label>
+                    <input
+                      type="text"
+                      className="w-full p-4 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-500 outline-none font-bold"
+                      value={formData.meaning || ""}
+                      onChange={(e) =>
+                        setFormData({ ...formData, meaning: e.target.value })
+                      }
+                      required
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-black text-slate-400 uppercase tracking-widest ml-1">
+                      Ví dụ Tiếng Anh
+                    </label>
+                    <textarea
+                      className="w-full p-4 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-500 outline-none font-medium"
+                      rows="2"
+                      value={formData.example_en || ""}
+                      onChange={(e) =>
+                        setFormData({ ...formData, example_en: e.target.value })
+                      }
+                    ></textarea>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-black text-slate-400 uppercase tracking-widest ml-1">
+                      Ví dụ Tiếng Việt
+                    </label>
+                    <textarea
+                      className="w-full p-4 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-500 outline-none font-medium"
+                      rows="2"
+                      value={formData.example_vi || ""}
+                      onChange={(e) =>
+                        setFormData({ ...formData, example_vi: e.target.value })
+                      }
+                    ></textarea>
+                  </div>
+                </>
+              )}
+
+              {/* FORM NGỮ PHÁP */}
+              {modalType === "grammar" && (
+                <>
+                  <div className="space-y-1">
+                    <label className="text-xs font-black text-slate-400 uppercase tracking-widest ml-1">
+                      Tên chủ điểm
+                    </label>
+                    <input
+                      type="text"
+                      className="w-full p-4 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-500 outline-none font-bold"
+                      value={formData.title || ""}
+                      onChange={(e) =>
+                        setFormData({ ...formData, title: e.target.value })
+                      }
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-black text-slate-400 uppercase tracking-widest ml-1">
+                      Cấu trúc (Structure)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="S + V + O"
+                      className="w-full p-4 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-500 outline-none font-mono font-bold"
+                      value={formData.structure || ""}
+                      onChange={(e) =>
+                        setFormData({ ...formData, structure: e.target.value })
+                      }
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-black text-slate-400 uppercase tracking-widest ml-1">
+                      Giải thích cách dùng
+                    </label>
+                    <textarea
+                      className="w-full p-4 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-500 outline-none font-medium"
+                      rows="3"
+                      value={formData.explanation || ""}
                       onChange={(e) =>
                         setFormData({
                           ...formData,
-                          pronunciation: e.target.value,
+                          explanation: e.target.value,
                         })
                       }
-                    />
-                    <select
-                      className="p-4 bg-slate-50 rounded-xl border border-slate-100 focus:border-blue-500 outline-none font-bold"
-                      value={formData.word_type}
-                      onChange={(e) =>
-                        setFormData({ ...formData, word_type: e.target.value })
-                      }
-                    >
-                      <option value="noun">Danh từ (Noun)</option>
-                      <option value="verb">Động từ (Verb)</option>
-                      <option value="adj">Tính từ (Adj)</option>
-                      <option value="adv">Trạng từ (Adv)</option>
-                    </select>
+                    ></textarea>
                   </div>
-                  <input
-                    type="text"
-                    placeholder="Nghĩa tiếng Việt"
-                    className="w-full p-4 bg-slate-50 rounded-xl border border-slate-100 focus:border-blue-500 outline-none font-bold"
-                    value={formData.meaning}
-                    onChange={(e) =>
-                      setFormData({ ...formData, meaning: e.target.value })
-                    }
-                    required
-                  />
+                  <div className="space-y-1">
+                    <label className="text-xs font-black text-slate-400 uppercase tracking-widest ml-1">
+                      Ví dụ Tiếng Anh
+                    </label>
+                    <input
+                      type="text"
+                      className="w-full p-4 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-500 outline-none font-medium"
+                      value={formData.example_en || ""}
+                      onChange={(e) =>
+                        setFormData({ ...formData, example_en: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-black text-slate-400 uppercase tracking-widest ml-1">
+                      Nghĩa Tiếng Việt
+                    </label>
+                    <input
+                      type="text"
+                      className="w-full p-4 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-500 outline-none font-medium"
+                      value={formData.example_vi || ""}
+                      onChange={(e) =>
+                        setFormData({ ...formData, example_vi: e.target.value })
+                      }
+                    />
+                  </div>
                 </>
               )}
 
-              {modalType === "grammar" && (
-                <>
-                  <input
-                    type="text"
-                    placeholder="Tên chủ điểm ngữ pháp"
-                    className="w-full p-4 bg-slate-50 rounded-xl border border-slate-100 focus:border-blue-500 outline-none font-bold"
-                    value={formData.title}
-                    onChange={(e) =>
-                      setFormData({ ...formData, title: e.target.value })
-                    }
-                    required
-                  />
-                  <input
-                    type="text"
-                    placeholder="Cấu trúc (Structure)"
-                    className="w-full p-4 bg-slate-50 rounded-xl border border-slate-100 focus:border-blue-500 outline-none font-mono font-bold"
-                    value={formData.structure}
-                    onChange={(e) =>
-                      setFormData({ ...formData, structure: e.target.value })
-                    }
-                    required
-                  />
-                  <textarea
-                    placeholder="Giải thích cách dùng"
-                    className="w-full p-4 bg-slate-50 rounded-xl border border-slate-100 focus:border-blue-500 outline-none font-medium"
-                    rows="3"
-                    value={formData.explanation}
-                    onChange={(e) =>
-                      setFormData({ ...formData, explanation: e.target.value })
-                    }
-                  ></textarea>
-                </>
-              )}
-
+              {/* FORM QUIZ */}
               {modalType === "quiz" && (
                 <>
-                  <input
-                    type="text"
-                    placeholder="Tên bài tập quiz"
-                    className="w-full p-4 bg-slate-50 rounded-xl border border-slate-100 focus:border-blue-500 outline-none font-bold"
-                    value={formData.title}
-                    onChange={(e) =>
-                      setFormData({ ...formData, title: e.target.value })
-                    }
-                    required
-                  />
+                  <div className="space-y-1">
+                    <label className="text-xs font-black text-slate-400 uppercase tracking-widest ml-1">
+                      Tên bài tập
+                    </label>
+                    <input
+                      type="text"
+                      className="w-full p-4 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-500 outline-none font-bold"
+                      value={formData.title || ""}
+                      onChange={(e) =>
+                        setFormData({ ...formData, title: e.target.value })
+                      }
+                      required
+                    />
+                  </div>
                   <div className="grid grid-cols-2 gap-4">
-                    <div>
+                    <div className="space-y-1">
                       <label className="text-[10px] font-black text-slate-400 uppercase ml-1">
                         Số câu đúng tối thiểu
                       </label>
                       <input
                         type="number"
-                        className="w-full p-4 bg-slate-50 rounded-xl border border-slate-100 focus:border-blue-500 outline-none font-bold"
-                        value={formData.passing_score}
+                        className="w-full p-4 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-500 outline-none font-bold"
+                        value={formData.passing_score || 0}
                         onChange={(e) =>
                           setFormData({
                             ...formData,
@@ -437,14 +585,14 @@ const AdminLessonContent = () => {
                         }
                       />
                     </div>
-                    <div>
+                    <div className="space-y-1">
                       <label className="text-[10px] font-black text-slate-400 uppercase ml-1">
-                        Điểm thưởng khi hoàn thành
+                        Điểm thưởng
                       </label>
                       <input
                         type="number"
-                        className="w-full p-4 bg-slate-50 rounded-xl border border-slate-100 focus:border-blue-500 outline-none font-bold"
-                        value={formData.points_reward}
+                        className="w-full p-4 bg-slate-50 rounded-xl border border-slate-200 focus:border-amber-500 outline-none font-bold text-amber-600"
+                        value={formData.points_reward || 0}
                         onChange={(e) =>
                           setFormData({
                             ...formData,
@@ -460,14 +608,14 @@ const AdminLessonContent = () => {
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full py-4 bg-slate-900 text-white rounded-2xl font-black shadow-xl hover:bg-blue-600 transition flex items-center justify-center gap-2"
+                className="w-full mt-4 py-4 bg-slate-900 text-white rounded-2xl font-black shadow-xl hover:bg-blue-600 transition flex items-center justify-center gap-2"
               >
                 {saving ? (
                   <Loader2 className="animate-spin" size={20} />
                 ) : (
                   <Save size={20} />
-                )}{" "}
-                Lưu dữ liệu
+                )}
+                {editingId ? "Lưu cập nhật" : "Tạo dữ liệu"}
               </button>
             </form>
           </div>

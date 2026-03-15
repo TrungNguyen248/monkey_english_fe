@@ -40,9 +40,9 @@ function Home() {
             <button className="bg-blue-600 text-white px-8 py-4 rounded-full font-bold hover:bg-blue-700 transition shadow-lg hover:shadow-blue-500/30">
               Khám phá khóa học →
             </button>
-            <button className="bg-white text-slate-700 border border-slate-200 px-8 py-4 rounded-full font-bold hover:bg-slate-50 transition flex items-center justify-center gap-2">
+            {/* <button className="bg-white text-slate-700 border border-slate-200 px-8 py-4 rounded-full font-bold hover:bg-slate-50 transition flex items-center justify-center gap-2">
               <span className="text-blue-600">▶</span> Xem demo
-            </button>
+            </button> */}
           </div>
 
           {/* Hero Stats */}
